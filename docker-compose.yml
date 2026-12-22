@@ -1,0 +1,35 @@
+
+services:
+  # The seller's web server: one Apache serving each seller's public_html.
+  hosting:
+    image: php:8.3-apache
+    container_name: seller-local-hosting
+    ports:
+      - "8080:80"
+    volumes:
+      - ./seller1/public_html:/var/www/seller1/public_html
+      - ./seller2/public_html:/var/www/seller2/public_html
+      - ./apache/local-sites.conf:/etc/apache2/sites-enabled/local-sites.conf
+    restart: unless-stopped
+
+  # The seller's SFTP account — this is what the CRM's Publish button writes
+  # to. It serves the SAME folders Apache does, so a publish appears on
+  # http://seller1.local:8080/ straight away.
+  #
+  #   CRM connection → host: host.docker.internal   port: 2222
+  #                    user: seller1                remote dir: public_html
+  #
+  # Dev only: passwords live in sftp/users.conf and are not secrets.
+  sftp:
+    image: atmoz/sftp:alpine
+    container_name: seller-local-sftp
+    ports:
+      - "2222:22"
+    volumes:
+      - ./sftp/users.conf:/etc/sftp/users.conf:ro
+      # Stable host keys so the CRM's pinned fingerprint survives a restart.
+      - ./sftp/ssh/ssh_host_ed25519_key:/etc/ssh/ssh_host_ed25519_key
+      - ./sftp/ssh/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
+      - ./seller1/public_html:/home/seller1/public_html
+      - ./seller2/public_html:/home/seller2/public_html
+    restart: unless-stopped
